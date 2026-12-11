@@ -13,6 +13,7 @@
 		74AFEF8BD1BEB08B07F59A0F /* SplitsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E77948A33B49281953262F64 /* SplitsListView.swift */; };
 		9068504B3A58937C290AA0E9 /* WorkoutModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EDBC2497E92530C88DA55C9 /* WorkoutModels.swift */; };
 		BED8595BDD28395D4AE58C54 /* ExerciseDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA006B9795D92EA2095D4264 /* ExerciseDatabase.swift */; };
+		C0EE1F03307BCCCABDC0E579 /* ProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EC7CF76F4FC62E3DCF2E3D9 /* ProgressView.swift */; };
 		C2D0067B82E9265E902FB697 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 651447DC6E92B5E7B3C4A0BD /* ContentView.swift */; };
 		C5FAACF8FEE6078F033BDCAE /* WorkoutPlannerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F519A2A4AE6C7599F7903F81 /* WorkoutPlannerApp.swift */; };
 		D8C2A2EB77650A7B116C18F0 /* ExerciseBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8095213394C1C505041BB31B /* ExerciseBrowserView.swift */; };
@@ -26,11 +27,12 @@
 		6C8889C7246A9445E0115E4B /* AddExerciseSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddExerciseSheet.swift; sourceTree = "<group>"; };
 		6EDBC2497E92530C88DA55C9 /* WorkoutModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutModels.swift; sourceTree = "<group>"; };
 		8095213394C1C505041BB31B /* ExerciseBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseBrowserView.swift; sourceTree = "<group>"; };
+		8EC7CF76F4FC62E3DCF2E3D9 /* ProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressView.swift; sourceTree = "<group>"; };
 		B1F4163788CAB466247E1E0E /* WeeklyPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyPlannerView.swift; sourceTree = "<group>"; };
 		E6AE0B1AC45B2F9B9F2ED107 /* DataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataStore.swift; sourceTree = "<group>"; };
 		E77948A33B49281953262F64 /* SplitsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitsListView.swift; sourceTree = "<group>"; };
 		EA006B9795D92EA2095D4264 /* ExerciseDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseDatabase.swift; sourceTree = "<group>"; };
-		EA2799E7E3AAE7DF75BA12E4 /* WorkoutPlanner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WorkoutPlanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EA2799E7E3AAE7DF75BA12E4 /* WorkoutPlanner.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WorkoutPlanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EB5C5FED20BCBD075F0C8FB1 /* ExerciseRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseRowView.swift; sourceTree = "<group>"; };
 		F519A2A4AE6C7599F7903F81 /* WorkoutPlannerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutPlannerApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -78,6 +80,7 @@
 			children = (
 				651447DC6E92B5E7B3C4A0BD /* ContentView.swift */,
 				8095213394C1C505041BB31B /* ExerciseBrowserView.swift */,
+				8EC7CF76F4FC62E3DCF2E3D9 /* ProgressView.swift */,
 				E77948A33B49281953262F64 /* SplitsListView.swift */,
 				B1F4163788CAB466247E1E0E /* WeeklyPlannerView.swift */,
 				FEADE08928378BA5FBBA15BA /* Components */,
@@ -122,7 +125,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 2720;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					B43BD266FB440D89BFD42AF7 = {
 						ProvisioningStyle = Automatic;
@@ -170,6 +173,7 @@
 				D8C2A2EB77650A7B116C18F0 /* ExerciseBrowserView.swift in Sources */,
 				BED8595BDD28395D4AE58C54 /* ExerciseDatabase.swift in Sources */,
 				EFAE2A400BAB0CA81E17AB0A /* ExerciseRowView.swift in Sources */,
+				C0EE1F03307BCCCABDC0E579 /* ProgressView.swift in Sources */,
 				74AFEF8BD1BEB08B07F59A0F /* SplitsListView.swift in Sources */,
 				34E95FD4C691BDB6DBA03213 /* WeeklyPlannerView.swift in Sources */,
 				9068504B3A58937C290AA0E9 /* WorkoutModels.swift in Sources */,
@@ -215,10 +219,8 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 8MF6294TQ7;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -239,7 +241,6 @@
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -253,12 +254,11 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 8MF6294TQ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -278,12 +278,11 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 8MF6294TQ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -331,10 +330,8 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 8MF6294TQ7;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -348,7 +345,6 @@
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;

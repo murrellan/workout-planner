@@ -17,6 +17,11 @@ struct ContentView: View {
                 .tabItem {
                     Label("Exercises", systemImage: "dumbbell")
                 }
+
+            ProgressTabView()
+                .tabItem {
+                    Label("Progress", systemImage: "chart.line.uptrend.xyaxis")
+                }
         }
         .tint(.blue)
     }

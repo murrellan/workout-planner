@@ -91,15 +91,44 @@ struct SplitTemplate: Identifiable, Codable, Equatable {
     }
 }
 
+// MARK: - Set Log (weight per set)
+
+struct SetLog: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var setNumber: Int
+    var weight: Double // lbs
+    var reps: Int
+
+    init(setNumber: Int, weight: Double = 0, reps: Int = 0) {
+        self.setNumber = setNumber
+        self.weight = weight
+        self.reps = reps
+    }
+}
+
+// MARK: - Exercise Log (all sets for one exercise on one date)
+
+struct ExerciseLog: Codable, Equatable, Identifiable {
+    var id: UUID // matches Exercise.id
+    var sets: [SetLog]
+
+    init(exerciseID: UUID, numberOfSets: Int) {
+        self.id = exerciseID
+        self.sets = (1...numberOfSets).map { SetLog(setNumber: $0) }
+    }
+}
+
 // MARK: - Calendar Day Assignment (date-keyed)
 
 struct CalendarDayPlan: Codable, Equatable {
     var splitDay: SplitDay?
     var completedExerciseIDs: Set<UUID>
+    var exerciseLogs: [UUID: ExerciseLog] // exerciseID -> log
 
-    init(splitDay: SplitDay? = nil, completedExerciseIDs: Set<UUID> = []) {
+    init(splitDay: SplitDay? = nil, completedExerciseIDs: Set<UUID> = [], exerciseLogs: [UUID: ExerciseLog] = [:]) {
         self.splitDay = splitDay
         self.completedExerciseIDs = completedExerciseIDs
+        self.exerciseLogs = exerciseLogs
     }
 
     var isRest: Bool {

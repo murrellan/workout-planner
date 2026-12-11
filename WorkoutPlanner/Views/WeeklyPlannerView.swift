@@ -10,6 +10,7 @@ struct CalendarPlannerView: View {
     @State private var showingAssignSheet = false
     @State private var showingWeekSetup = false
     @State private var weekSetupDate = Date()
+    @State private var showingTodayWorkout = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
     private let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -18,13 +19,8 @@ struct CalendarPlannerView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    // Month header with arrows
                     monthHeader
-
-                    // Weekday labels
                     weekdayHeader
-
-                    // Calendar grid
                     calendarGrid
                 }
                 .padding(.horizontal)
@@ -35,6 +31,13 @@ struct CalendarPlannerView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         currentMonth = Date().startOfMonth
+                        selectedDate = Date()
+                        let plan = store.plan(for: Date())
+                        if let splitDay = plan.splitDay, !splitDay.isRestDay, !splitDay.exercises.isEmpty {
+                            showingTodayWorkout = true
+                        } else {
+                            showingAssignSheet = true
+                        }
                     } label: {
                         Text("Today")
                             .font(.subheadline)
@@ -53,14 +56,16 @@ struct CalendarPlannerView: View {
                         .environmentObject(store)
                 }
             }
+            .sheet(isPresented: $showingTodayWorkout) {
+                DayWorkoutView(date: Date())
+                    .environmentObject(store)
+            }
             .sheet(isPresented: $showingWeekSetup) {
                 WeekSetupSheet(weekStart: weekSetupDate)
                     .environmentObject(store)
             }
         }
     }
-
-    // MARK: - Month Header
 
     private var monthHeader: some View {
         HStack {
@@ -88,8 +93,6 @@ struct CalendarPlannerView: View {
         .padding(.top, 8)
     }
 
-    // MARK: - Weekday Header
-
     private var weekdayHeader: some View {
         LazyVGrid(columns: columns, spacing: 2) {
             ForEach(weekdays, id: \.self) { day in
@@ -100,8 +103,6 @@ struct CalendarPlannerView: View {
             }
         }
     }
-
-    // MARK: - Calendar Grid
 
     private var calendarGrid: some View {
         let dates = calendarDates()
@@ -127,17 +128,13 @@ struct CalendarPlannerView: View {
         }
     }
 
-    // MARK: - Helpers
-
     private func calendarDates() -> [Date?] {
         let startWeekday = currentMonth.startWeekday()
-        let daysInMonth = currentMonth.daysInMonth()
         let allDates = currentMonth.allDatesInMonth()
 
         var dates: [Date?] = Array(repeating: nil, count: startWeekday)
         dates.append(contentsOf: allDates)
 
-        // Pad to complete the last row
         let remainder = dates.count % 7
         if remainder > 0 {
             dates.append(contentsOf: Array(repeating: nil as Date?, count: 7 - remainder))
@@ -171,7 +168,6 @@ struct CalendarDayCell: View {
             onTap()
         } label: {
             VStack(spacing: 2) {
-                // Day number
                 Text("\(date.dayNumber)")
                     .font(.caption.bold())
                     .foregroundStyle(isToday ? .white : .primary)
@@ -179,7 +175,6 @@ struct CalendarDayCell: View {
                     .background(isToday ? Color.blue : Color.clear)
                     .clipShape(Circle())
 
-                // Split label
                 if let splitDay = plan.splitDay {
                     if splitDay.isRestDay {
                         Text("Rest")
@@ -191,7 +186,6 @@ struct CalendarDayCell: View {
                             .foregroundStyle(.blue)
                             .lineLimit(1)
 
-                        // Completion indicator
                         if !splitDay.exercises.isEmpty {
                             completionDots(splitDay: splitDay)
                         }
@@ -317,12 +311,13 @@ struct DayAssignSheet: View {
     }
 }
 
-// MARK: - Day Workout View (exercise checklist)
+// MARK: - Day Workout View (exercise checklist + weight logging)
 
 struct DayWorkoutView: View {
     @EnvironmentObject var store: DataStore
     let date: Date
     @Environment(\.dismiss) var dismiss
+    @State private var expandedExerciseID: UUID?
 
     private var plan: CalendarDayPlan {
         store.plan(for: date)
@@ -338,7 +333,6 @@ struct DayWorkoutView: View {
         NavigationStack {
             List {
                 if let splitDay = plan.splitDay {
-                    // Header info
                     Section {
                         HStack {
                             VStack(alignment: .leading) {
@@ -353,21 +347,32 @@ struct DayWorkoutView: View {
                         }
                     }
 
-                    // Exercises grouped by muscle
                     let grouped = Dictionary(grouping: splitDay.exercises, by: \.muscleGroup)
                     ForEach(splitDay.muscleGroups, id: \.self) { group in
                         if let exercises = grouped[group] {
                             Section {
                                 ForEach(exercises) { exercise in
-                                    ExerciseCheckRow(
+                                    ExerciseWorkoutRow(
                                         exercise: exercise,
+                                        date: date,
                                         isCompleted: store.isExerciseCompleted(date: date, exerciseID: exercise.id),
+                                        isExpanded: expandedExerciseID == exercise.id,
                                         onToggle: {
                                             withAnimation(.easeInOut(duration: 0.2)) {
                                                 store.toggleExerciseCompletion(date: date, exerciseID: exercise.id)
                                             }
+                                        },
+                                        onTap: {
+                                            withAnimation {
+                                                if expandedExerciseID == exercise.id {
+                                                    expandedExerciseID = nil
+                                                } else {
+                                                    expandedExerciseID = exercise.id
+                                                }
+                                            }
                                         }
                                     )
+                                    .environmentObject(store)
                                 }
                             } header: {
                                 HStack(spacing: 6) {
@@ -378,7 +383,6 @@ struct DayWorkoutView: View {
                         }
                     }
 
-                    // Reassign button
                     Section {
                         Button {
                             dismiss()
@@ -424,53 +428,176 @@ struct DayWorkoutView: View {
     }
 }
 
-// MARK: - Exercise Check Row
+// MARK: - Exercise Workout Row (check + weight input)
 
-struct ExerciseCheckRow: View {
+struct ExerciseWorkoutRow: View {
+    @EnvironmentObject var store: DataStore
     let exercise: Exercise
+    let date: Date
     let isCompleted: Bool
+    let isExpanded: Bool
     var onToggle: () -> Void
+    var onTap: () -> Void
 
     var body: some View {
-        Button {
-            onToggle()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isCompleted ? .green : .secondary)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.name)
-                        .font(.body)
-                        .foregroundStyle(isCompleted ? .secondary : .primary)
-                        .strikethrough(isCompleted)
-
-                    HStack(spacing: 8) {
-                        Text("\(exercise.sets) sets")
-                        Text("×")
-                        Text("\(exercise.reps) reps")
+        VStack(alignment: .leading, spacing: 0) {
+            // Main row
+            Button {
+                onTap()
+            } label: {
+                HStack(spacing: 12) {
+                    Button {
+                        onToggle()
+                    } label: {
+                        Image(systemName: isCompleted ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isCompleted ? .green : .secondary)
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .buttonStyle(.plain)
 
-                    if !exercise.notes.isEmpty {
-                        Text(exercise.notes)
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(exercise.name)
+                            .font(.body)
+                            .foregroundStyle(isCompleted ? .secondary : .primary)
+                            .strikethrough(isCompleted)
+
+                        HStack(spacing: 8) {
+                            Text("\(exercise.sets) sets")
+                            Text("×")
+                            Text("\(exercise.reps) reps")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
+
+                    Spacer()
+
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
                 }
-
-                Spacer()
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, 2)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+
+            // Expanded weight input
+            if isExpanded {
+                SetLogGrid(exercise: exercise, date: date)
+                    .environmentObject(store)
+                    .padding(.top, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
-        .buttonStyle(.plain)
     }
 }
 
-// MARK: - Week Setup Sheet (long press a day to set up whole week)
+// MARK: - Set Log Grid
+
+struct SetLogGrid: View {
+    @EnvironmentObject var store: DataStore
+    let exercise: Exercise
+    let date: Date
+
+    private var log: ExerciseLog {
+        store.getExerciseLog(date: date, exercise: exercise)
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            // Header
+            HStack {
+                Text("Set")
+                    .frame(width: 32)
+                Text("Weight (lbs)")
+                    .frame(maxWidth: .infinity)
+                Text("Reps")
+                    .frame(width: 60)
+            }
+            .font(.caption.bold())
+            .foregroundStyle(.secondary)
+
+            // Set rows
+            ForEach(0..<exercise.sets, id: \.self) { setIndex in
+                SetInputRow(
+                    setNumber: setIndex + 1,
+                    currentWeight: setIndex < log.sets.count ? log.sets[setIndex].weight : 0,
+                    currentReps: setIndex < log.sets.count ? log.sets[setIndex].reps : 0,
+                    onUpdate: { weight, reps in
+                        store.updateSetLog(date: date, exerciseID: exercise.id, setIndex: setIndex, weight: weight, reps: reps)
+                    }
+                )
+            }
+        }
+        .padding(10)
+        .background(Color(.systemGray6))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+struct SetInputRow: View {
+    let setNumber: Int
+    let currentWeight: Double
+    let currentReps: Int
+    var onUpdate: (Double, Int) -> Void
+
+    @State private var weightText: String = ""
+    @State private var repsText: String = ""
+    @FocusState private var weightFocused: Bool
+    @FocusState private var repsFocused: Bool
+
+    var body: some View {
+        HStack {
+            Text("\(setNumber)")
+                .font(.subheadline.bold())
+                .frame(width: 32)
+                .foregroundStyle(.secondary)
+
+            TextField("0", text: $weightText)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.center)
+                .font(.subheadline)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .focused($weightFocused)
+                .onChange(of: weightFocused) { _, focused in
+                    if !focused { commitValues() }
+                }
+
+            TextField("0", text: $repsText)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.center)
+                .font(.subheadline)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .frame(width: 60)
+                .focused($repsFocused)
+                .onChange(of: repsFocused) { _, focused in
+                    if !focused { commitValues() }
+                }
+        }
+        .onAppear {
+            weightText = currentWeight > 0 ? formatWeight(currentWeight) : ""
+            repsText = currentReps > 0 ? "\(currentReps)" : ""
+        }
+    }
+
+    private func commitValues() {
+        let weight = Double(weightText) ?? 0
+        let reps = Int(repsText) ?? 0
+        onUpdate(weight, reps)
+    }
+
+    private func formatWeight(_ w: Double) -> String {
+        w == w.rounded() ? String(Int(w)) : String(format: "%.1f", w)
+    }
+}
+
+// MARK: - Week Setup Sheet
 
 struct WeekSetupSheet: View {
     @EnvironmentObject var store: DataStore
@@ -550,7 +677,6 @@ struct WeekSetupSheet: View {
                 .environmentObject(store)
             }
             .onAppear {
-                // Load existing assignments
                 for (i, date) in weekDates.enumerated() {
                     dayAssignments[i] = store.plan(for: date).splitDay
                 }
@@ -561,10 +687,8 @@ struct WeekSetupSheet: View {
     private func quickFill(with split: SplitTemplate) {
         let splitDays = split.days
         guard !splitDays.isEmpty else { return }
-
         for i in 0..<7 {
-            let splitIndex = i % splitDays.count
-            dayAssignments[i] = splitDays[splitIndex]
+            dayAssignments[i] = splitDays[i % splitDays.count]
         }
     }
 
@@ -577,6 +701,32 @@ struct WeekSetupSheet: View {
 
 extension Int: @retroactive Identifiable {
     public var id: Int { self }
+}
+
+struct WeekSetupDayRow: View {
+    let label: String
+    let assignment: SplitDay?
+    var onTap: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(.headline)
+                .frame(width: 40, alignment: .leading)
+            Spacer()
+            if let assignment = assignment {
+                Text(assignment.name)
+                    .font(.subheadline)
+                    .foregroundStyle(assignment.isRestDay ? Color.secondary : Color.blue)
+            } else {
+                Text("Not set")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.gray)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { onTap() }
+    }
 }
 
 struct DayPickerForWeek: View {
@@ -628,33 +778,5 @@ struct DayPickerForWeek: View {
             }
         }
         .presentationDetents([.medium])
-    }
-}
-
-struct WeekSetupDayRow: View {
-    let label: String
-    let assignment: SplitDay?
-    var onTap: () -> Void
-
-    var body: some View {
-        HStack {
-            Text(label)
-                .font(.headline)
-                .frame(width: 40, alignment: .leading)
-
-            Spacer()
-
-            if let assignment = assignment {
-                Text(assignment.name)
-                    .font(.subheadline)
-                    .foregroundStyle(assignment.isRestDay ? Color.secondary : Color.blue)
-            } else {
-                Text("Not set")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.gray)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { onTap() }
     }
 }
