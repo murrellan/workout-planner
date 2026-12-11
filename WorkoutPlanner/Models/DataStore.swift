@@ -4,20 +4,16 @@ import SwiftUI
 @MainActor
 class DataStore: ObservableObject {
     @Published var splits: [SplitTemplate] = []
-    @Published var weeklyPlans: [WeeklyPlan] = []
+    @Published var calendarPlans: [String: CalendarDayPlan] = [:] // dateKey -> plan
 
     private let splitsKey = "saved_splits"
-    private let plansKey = "saved_plans"
+    private let calendarKey = "saved_calendar_plans"
 
     init() {
         loadData()
         if splits.isEmpty {
             splits = SplitPresets.all
             saveSplits()
-        }
-        if weeklyPlans.isEmpty {
-            weeklyPlans = [WeeklyPlan(weekLabel: "Week 1")]
-            savePlans()
         }
     }
 
@@ -40,30 +36,52 @@ class DataStore: ObservableObject {
         saveSplits()
     }
 
-    // MARK: - Weekly Plans
+    // MARK: - Calendar Plans
 
-    func addWeek() {
-        let label = "Week \(weeklyPlans.count + 1)"
-        weeklyPlans.append(WeeklyPlan(weekLabel: label))
-        savePlans()
+    func plan(for date: Date) -> CalendarDayPlan {
+        calendarPlans[date.dateKey] ?? CalendarDayPlan()
     }
 
-    func updatePlan(_ plan: WeeklyPlan) {
-        if let index = weeklyPlans.firstIndex(where: { $0.id == plan.id }) {
-            weeklyPlans[index] = plan
-            savePlans()
+    func assignSplitDay(_ splitDay: SplitDay?, to date: Date) {
+        let key = date.dateKey
+        var plan = calendarPlans[key] ?? CalendarDayPlan()
+        plan.splitDay = splitDay
+        plan.completedExerciseIDs = [] // reset completions when reassigning
+        calendarPlans[key] = plan
+        saveCalendar()
+    }
+
+    func clearDay(_ date: Date) {
+        calendarPlans.removeValue(forKey: date.dateKey)
+        saveCalendar()
+    }
+
+    func toggleExerciseCompletion(date: Date, exerciseID: UUID) {
+        let key = date.dateKey
+        var plan = calendarPlans[key] ?? CalendarDayPlan()
+        if plan.completedExerciseIDs.contains(exerciseID) {
+            plan.completedExerciseIDs.remove(exerciseID)
+        } else {
+            plan.completedExerciseIDs.insert(exerciseID)
         }
+        calendarPlans[key] = plan
+        saveCalendar()
     }
 
-    func deleteWeek(_ plan: WeeklyPlan) {
-        weeklyPlans.removeAll { $0.id == plan.id }
-        savePlans()
+    func isExerciseCompleted(date: Date, exerciseID: UUID) -> Bool {
+        plan(for: date).completedExerciseIDs.contains(exerciseID)
     }
 
-    func assignDay(planID: UUID, dayIndex: Int, splitDay: SplitDay?) {
-        guard let planIndex = weeklyPlans.firstIndex(where: { $0.id == planID }) else { return }
-        weeklyPlans[planIndex].assignments[dayIndex].splitDay = splitDay
-        savePlans()
+    /// Apply a split template to a full week starting from a given date
+    func applyWeekTemplate(splitDays: [SplitDay], startingFrom date: Date) {
+        let cal = Calendar.current
+        let weekStart = date.startOfWeek()
+        for dayOffset in 0..<7 {
+            guard let dayDate = cal.date(byAdding: .day, value: dayOffset, to: weekStart) else { continue }
+            if dayOffset < splitDays.count {
+                assignSplitDay(splitDays[dayOffset], to: dayDate)
+            }
+        }
     }
 
     // MARK: - Persistence
@@ -74,9 +92,9 @@ class DataStore: ObservableObject {
         }
     }
 
-    private func savePlans() {
-        if let data = try? JSONEncoder().encode(weeklyPlans) {
-            UserDefaults.standard.set(data, forKey: plansKey)
+    private func saveCalendar() {
+        if let data = try? JSONEncoder().encode(calendarPlans) {
+            UserDefaults.standard.set(data, forKey: calendarKey)
         }
     }
 
@@ -85,9 +103,9 @@ class DataStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([SplitTemplate].self, from: data) {
             splits = decoded
         }
-        if let data = UserDefaults.standard.data(forKey: plansKey),
-           let decoded = try? JSONDecoder().decode([WeeklyPlan].self, from: data) {
-            weeklyPlans = decoded
+        if let data = UserDefaults.standard.data(forKey: calendarKey),
+           let decoded = try? JSONDecoder().decode([String: CalendarDayPlan].self, from: data) {
+            calendarPlans = decoded
         }
     }
 }

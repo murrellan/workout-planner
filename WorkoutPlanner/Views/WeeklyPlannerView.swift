@@ -1,156 +1,262 @@
 import SwiftUI
 
-struct WeeklyPlannerView: View {
+// MARK: - Month Calendar Landing Page
+
+struct CalendarPlannerView: View {
     @EnvironmentObject var store: DataStore
+    @State private var currentMonth = Date().startOfMonth
+    @State private var selectedDate: Date?
+    @State private var showingDayDetail = false
+    @State private var showingAssignSheet = false
+    @State private var showingWeekSetup = false
+    @State private var weekSetupDate = Date()
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+    private let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(store.weeklyPlans) { plan in
-                    NavigationLink(destination: WeekDetailView(planID: plan.id).environmentObject(store)) {
-                        WeekRowView(plan: plan)
-                    }
+            ScrollView {
+                VStack(spacing: 16) {
+                    // Month header with arrows
+                    monthHeader
+
+                    // Weekday labels
+                    weekdayHeader
+
+                    // Calendar grid
+                    calendarGrid
                 }
-                .onDelete { indexSet in
-                    for index in indexSet {
-                        store.deleteWeek(store.weeklyPlans[index])
-                    }
-                }
+                .padding(.horizontal)
             }
-            .navigationTitle("Weekly Planner")
+            .navigationTitle("Planner")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        store.addWeek()
+                        currentMonth = Date().startOfMonth
                     } label: {
-                        Image(systemName: "plus")
+                        Text("Today")
+                            .font(.subheadline)
                     }
                 }
             }
-            .overlay {
-                if store.weeklyPlans.isEmpty {
-                    ContentUnavailableView("No Weeks", systemImage: "calendar.badge.plus", description: Text("Tap + to add a week"))
+            .sheet(isPresented: $showingAssignSheet) {
+                if let date = selectedDate {
+                    DayAssignSheet(date: date)
+                        .environmentObject(store)
                 }
+            }
+            .sheet(isPresented: $showingDayDetail) {
+                if let date = selectedDate {
+                    DayWorkoutView(date: date)
+                        .environmentObject(store)
+                }
+            }
+            .sheet(isPresented: $showingWeekSetup) {
+                WeekSetupSheet(weekStart: weekSetupDate)
+                    .environmentObject(store)
             }
         }
     }
-}
 
-struct WeekRowView: View {
-    let plan: WeeklyPlan
+    // MARK: - Month Header
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(plan.weekLabel)
-                .font(.headline)
+    private var monthHeader: some View {
+        HStack {
+            Button {
+                withAnimation { currentMonth = currentMonth.adding(months: -1) }
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.title3.bold())
+            }
 
-            HStack(spacing: 4) {
-                ForEach(plan.assignments) { assignment in
-                    VStack(spacing: 2) {
-                        Text(assignment.dayOfWeek.short)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+            Spacer()
 
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(assignment.isRest ? Color(.systemGray5) : Color.blue.opacity(0.7))
-                            .frame(height: 24)
-                            .overlay {
-                                if let splitDay = assignment.splitDay, !splitDay.isRestDay {
-                                    Text(String(splitDay.name.prefix(1)))
-                                        .font(.caption2.bold())
-                                        .foregroundStyle(.white)
-                                } else {
-                                    Text("R")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                    }
+            Text(currentMonth.monthYearString())
+                .font(.title2.bold())
+
+            Spacer()
+
+            Button {
+                withAnimation { currentMonth = currentMonth.adding(months: 1) }
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.title3.bold())
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    // MARK: - Weekday Header
+
+    private var weekdayHeader: some View {
+        LazyVGrid(columns: columns, spacing: 2) {
+            ForEach(weekdays, id: \.self) { day in
+                Text(day)
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    // MARK: - Calendar Grid
+
+    private var calendarGrid: some View {
+        let dates = calendarDates()
+
+        return LazyVGrid(columns: columns, spacing: 4) {
+            ForEach(Array(dates.enumerated()), id: \.offset) { _, date in
+                if let date = date {
+                    CalendarDayCell(
+                        date: date,
+                        plan: store.plan(for: date),
+                        isToday: date.isToday,
+                        onTap: { handleDayTap(date) },
+                        onLongPress: {
+                            weekSetupDate = date
+                            showingWeekSetup = true
+                        }
+                    )
+                } else {
+                    Color.clear
+                        .frame(height: 72)
                 }
             }
         }
-        .padding(.vertical, 4)
+    }
+
+    // MARK: - Helpers
+
+    private func calendarDates() -> [Date?] {
+        let startWeekday = currentMonth.startWeekday()
+        let daysInMonth = currentMonth.daysInMonth()
+        let allDates = currentMonth.allDatesInMonth()
+
+        var dates: [Date?] = Array(repeating: nil, count: startWeekday)
+        dates.append(contentsOf: allDates)
+
+        // Pad to complete the last row
+        let remainder = dates.count % 7
+        if remainder > 0 {
+            dates.append(contentsOf: Array(repeating: nil as Date?, count: 7 - remainder))
+        }
+
+        return dates
+    }
+
+    private func handleDayTap(_ date: Date) {
+        selectedDate = date
+        let plan = store.plan(for: date)
+        if let splitDay = plan.splitDay, !splitDay.isRestDay, !splitDay.exercises.isEmpty {
+            showingDayDetail = true
+        } else {
+            showingAssignSheet = true
+        }
     }
 }
 
-struct WeekDetailView: View {
-    @EnvironmentObject var store: DataStore
-    let planID: UUID
-    @State private var editingDayIndex: Int?
-    @State private var showingSplitPicker = false
+// MARK: - Calendar Day Cell
 
-    private var planIndex: Int? {
-        store.weeklyPlans.firstIndex(where: { $0.id == planID })
-    }
+struct CalendarDayCell: View {
+    let date: Date
+    let plan: CalendarDayPlan
+    let isToday: Bool
+    var onTap: () -> Void
+    var onLongPress: () -> Void
 
     var body: some View {
-        Group {
-            if let idx = planIndex {
-                List {
-                    ForEach(Array(store.weeklyPlans[idx].assignments.enumerated()), id: \.element.id) { index, assignment in
-                        Button {
-                            editingDayIndex = index
-                            showingSplitPicker = true
-                        } label: {
-                            HStack {
-                                Text(assignment.dayOfWeek.rawValue)
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
+        Button {
+            onTap()
+        } label: {
+            VStack(spacing: 2) {
+                // Day number
+                Text("\(date.dayNumber)")
+                    .font(.caption.bold())
+                    .foregroundStyle(isToday ? .white : .primary)
+                    .frame(width: 24, height: 24)
+                    .background(isToday ? Color.blue : Color.clear)
+                    .clipShape(Circle())
 
-                                Spacer()
+                // Split label
+                if let splitDay = plan.splitDay {
+                    if splitDay.isRestDay {
+                        Text("Rest")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(splitDay.name)
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.blue)
+                            .lineLimit(1)
 
-                                if let splitDay = assignment.splitDay {
-                                    if splitDay.isRestDay {
-                                        Label("Rest Day", systemImage: "bed.double")
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                    } else {
-                                        VStack(alignment: .trailing) {
-                                            Text(splitDay.name)
-                                                .font(.subheadline.bold())
-                                                .foregroundStyle(.blue)
-                                            Text("\(splitDay.exercises.count) exercises")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                } else {
-                                    Text("Tap to assign")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.tertiary)
-                                }
-
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(.vertical, 4)
+                        // Completion indicator
+                        if !splitDay.exercises.isEmpty {
+                            completionDots(splitDay: splitDay)
                         }
                     }
+                } else {
+                    Text("")
+                        .font(.system(size: 9))
                 }
-                .navigationTitle(store.weeklyPlans[idx].weekLabel)
-                .sheet(isPresented: $showingSplitPicker) {
-                    if let dayIndex = editingDayIndex, let idx = planIndex {
-                        SplitPickerSheet(planIndex: idx, dayIndex: dayIndex)
-                            .environmentObject(store)
-                    }
-                }
+
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 72)
+            .background(cellBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in onLongPress() }
+        )
+    }
+
+    private var cellBackground: some View {
+        Group {
+            if let splitDay = plan.splitDay, !splitDay.isRestDay {
+                Color.blue.opacity(0.08)
+            } else if plan.splitDay?.isRestDay == true {
+                Color(.systemGray6)
             } else {
-                Text("Week not found")
+                Color(.systemGray6).opacity(0.5)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func completionDots(splitDay: SplitDay) -> some View {
+        let total = splitDay.exercises.count
+        let done = plan.completedExerciseIDs.count
+        if total > 0 {
+            HStack(spacing: 1) {
+                if done == total {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 8))
+                        .foregroundStyle(.green)
+                } else {
+                    Text("\(done)/\(total)")
+                        .font(.system(size: 8))
+                        .foregroundStyle(done > 0 ? Color.orange : Color.gray)
+                }
             }
         }
     }
 }
 
-struct SplitPickerSheet: View {
+// MARK: - Day Assign Sheet
+
+struct DayAssignSheet: View {
     @EnvironmentObject var store: DataStore
-    let planIndex: Int
-    let dayIndex: Int
+    let date: Date
     @Environment(\.dismiss) var dismiss
 
-    var dayOfWeek: String {
-        store.weeklyPlans[planIndex].assignments[dayIndex].dayOfWeek.rawValue
+    private var dateString: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE, MMM d"
+        return formatter.string(from: date)
     }
 
     var body: some View {
@@ -158,14 +264,14 @@ struct SplitPickerSheet: View {
             List {
                 Section("Rest") {
                     Button {
-                        store.weeklyPlans[planIndex].assignments[dayIndex].splitDay = SplitDay.restDay
+                        store.assignSplitDay(.restDay, to: date)
                         dismiss()
                     } label: {
                         Label("Rest Day", systemImage: "bed.double")
                     }
 
                     Button {
-                        store.weeklyPlans[planIndex].assignments[dayIndex].splitDay = nil
+                        store.clearDay(date)
                         dismiss()
                     } label: {
                         Label("Clear", systemImage: "xmark.circle")
@@ -177,13 +283,18 @@ struct SplitPickerSheet: View {
                     Section(split.name) {
                         ForEach(split.days) { day in
                             Button {
-                                store.weeklyPlans[planIndex].assignments[dayIndex].splitDay = day
+                                store.assignSplitDay(day, to: date)
                                 dismiss()
                             } label: {
                                 HStack {
                                     Text(day.name)
                                         .foregroundStyle(.primary)
                                     Spacer()
+                                    if !day.exercises.isEmpty {
+                                        Text("\(day.exercises.count) exercises")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                     Text(day.muscleGroups.map(\.rawValue).joined(separator: ", "))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
@@ -194,7 +305,7 @@ struct SplitPickerSheet: View {
                     }
                 }
             }
-            .navigationTitle("Assign \(dayOfWeek)")
+            .navigationTitle(dateString)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -203,5 +314,347 @@ struct SplitPickerSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: - Day Workout View (exercise checklist)
+
+struct DayWorkoutView: View {
+    @EnvironmentObject var store: DataStore
+    let date: Date
+    @Environment(\.dismiss) var dismiss
+
+    private var plan: CalendarDayPlan {
+        store.plan(for: date)
+    }
+
+    private var dateString: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEEE, MMM d"
+        return formatter.string(from: date)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let splitDay = plan.splitDay {
+                    // Header info
+                    Section {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(splitDay.name)
+                                    .font(.title2.bold())
+                                Text(splitDay.muscleGroups.map(\.rawValue).joined(separator: " · "))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            completionBadge(splitDay: splitDay)
+                        }
+                    }
+
+                    // Exercises grouped by muscle
+                    let grouped = Dictionary(grouping: splitDay.exercises, by: \.muscleGroup)
+                    ForEach(splitDay.muscleGroups, id: \.self) { group in
+                        if let exercises = grouped[group] {
+                            Section {
+                                ForEach(exercises) { exercise in
+                                    ExerciseCheckRow(
+                                        exercise: exercise,
+                                        isCompleted: store.isExerciseCompleted(date: date, exerciseID: exercise.id),
+                                        onToggle: {
+                                            withAnimation(.easeInOut(duration: 0.2)) {
+                                                store.toggleExerciseCompletion(date: date, exerciseID: exercise.id)
+                                            }
+                                        }
+                                    )
+                                }
+                            } header: {
+                                HStack(spacing: 6) {
+                                    MuscleGroupIcon(group: group, size: 20)
+                                    Text(group.rawValue)
+                                }
+                            }
+                        }
+                    }
+
+                    // Reassign button
+                    Section {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Label("Change Assignment", systemImage: "arrow.triangle.2.circlepath")
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(dateString)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func completionBadge(splitDay: SplitDay) -> some View {
+        let total = splitDay.exercises.count
+        let done = plan.completedExerciseIDs.count
+
+        if total > 0 {
+            VStack {
+                ZStack {
+                    Circle()
+                        .stroke(Color(.systemGray4), lineWidth: 4)
+                    Circle()
+                        .trim(from: 0, to: total > 0 ? CGFloat(done) / CGFloat(total) : 0)
+                        .stroke(done == total ? Color.green : Color.blue, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 44, height: 44)
+
+                Text("\(done)/\(total)")
+                    .font(.caption2.bold())
+                    .foregroundStyle(done == total ? .green : .secondary)
+            }
+        }
+    }
+}
+
+// MARK: - Exercise Check Row
+
+struct ExerciseCheckRow: View {
+    let exercise: Exercise
+    let isCompleted: Bool
+    var onToggle: () -> Void
+
+    var body: some View {
+        Button {
+            onToggle()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isCompleted ? .green : .secondary)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(exercise.name)
+                        .font(.body)
+                        .foregroundStyle(isCompleted ? .secondary : .primary)
+                        .strikethrough(isCompleted)
+
+                    HStack(spacing: 8) {
+                        Text("\(exercise.sets) sets")
+                        Text("×")
+                        Text("\(exercise.reps) reps")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                    if !exercise.notes.isEmpty {
+                        Text(exercise.notes)
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+
+                Spacer()
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Week Setup Sheet (long press a day to set up whole week)
+
+struct WeekSetupSheet: View {
+    @EnvironmentObject var store: DataStore
+    let weekStart: Date
+    @Environment(\.dismiss) var dismiss
+    @State private var selectedSplitIndex: Int?
+    @State private var dayAssignments: [SplitDay?] = Array(repeating: nil, count: 7)
+
+    private let dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+    private var weekDates: [Date] {
+        let cal = Calendar.current
+        let start = weekStart.startOfWeek()
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    private var weekRangeString: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d"
+        let dates = weekDates
+        guard let first = dates.first, let last = dates.last else { return "" }
+        return "\(formatter.string(from: first)) – \(formatter.string(from: last))"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Quick Fill") {
+                    ForEach(store.splits) { split in
+                        Button {
+                            quickFill(with: split)
+                        } label: {
+                            HStack {
+                                Text(split.name)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Text(split.days.map(\.name).joined(separator: " · "))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
+
+                Section("Day by Day") {
+                    ForEach(0..<7, id: \.self) { index in
+                        WeekSetupDayRow(
+                            label: dayLabels[index],
+                            assignment: dayAssignments[index],
+                            onTap: { selectedSplitIndex = index }
+                        )
+                    }
+                }
+            }
+            .navigationTitle(weekRangeString)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Apply") {
+                        applyAssignments()
+                        dismiss()
+                    }
+                    .bold()
+                }
+            }
+            .sheet(item: $selectedSplitIndex) { index in
+                DayPickerForWeek(
+                    dayLabel: dayLabels[index],
+                    onSelect: { splitDay in
+                        dayAssignments[index] = splitDay
+                    }
+                )
+                .environmentObject(store)
+            }
+            .onAppear {
+                // Load existing assignments
+                for (i, date) in weekDates.enumerated() {
+                    dayAssignments[i] = store.plan(for: date).splitDay
+                }
+            }
+        }
+    }
+
+    private func quickFill(with split: SplitTemplate) {
+        let splitDays = split.days
+        guard !splitDays.isEmpty else { return }
+
+        for i in 0..<7 {
+            let splitIndex = i % splitDays.count
+            dayAssignments[i] = splitDays[splitIndex]
+        }
+    }
+
+    private func applyAssignments() {
+        for (i, date) in weekDates.enumerated() {
+            store.assignSplitDay(dayAssignments[i], to: date)
+        }
+    }
+}
+
+extension Int: @retroactive Identifiable {
+    public var id: Int { self }
+}
+
+struct DayPickerForWeek: View {
+    let dayLabel: String
+    var onSelect: (SplitDay?) -> Void
+    @EnvironmentObject var store: DataStore
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Rest") {
+                    Button {
+                        onSelect(SplitDay.restDay)
+                        dismiss()
+                    } label: {
+                        Label("Rest Day", systemImage: "bed.double")
+                    }
+
+                    Button {
+                        onSelect(nil)
+                        dismiss()
+                    } label: {
+                        Label("Clear", systemImage: "xmark.circle")
+                            .foregroundStyle(.red)
+                    }
+                }
+
+                ForEach(store.splits) { split in
+                    Section(split.name) {
+                        ForEach(split.days) { day in
+                            Button {
+                                onSelect(day)
+                                dismiss()
+                            } label: {
+                                Text(day.name)
+                                    .foregroundStyle(.primary)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(dayLabel)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+struct WeekSetupDayRow: View {
+    let label: String
+    let assignment: SplitDay?
+    var onTap: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(.headline)
+                .frame(width: 40, alignment: .leading)
+
+            Spacer()
+
+            if let assignment = assignment {
+                Text(assignment.name)
+                    .font(.subheadline)
+                    .foregroundStyle(assignment.isRestDay ? Color.secondary : Color.blue)
+            } else {
+                Text("Not set")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.gray)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { onTap() }
     }
 }

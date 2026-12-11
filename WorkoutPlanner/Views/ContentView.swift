@@ -3,7 +3,7 @@ import SwiftUI
 struct ContentView: View {
     var body: some View {
         TabView {
-            WeeklyPlannerView()
+            CalendarPlannerView()
                 .tabItem {
                     Label("Planner", systemImage: "calendar")
                 }

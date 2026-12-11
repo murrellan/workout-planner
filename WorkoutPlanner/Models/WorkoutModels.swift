@@ -34,7 +34,6 @@ enum MuscleGroup: String, Codable, CaseIterable, Identifiable {
         case .traps: return "TrapsIcon"
         }
     }
-
 }
 
 // MARK: - Exercise
@@ -44,7 +43,7 @@ struct Exercise: Identifiable, Codable, Hashable, Equatable {
     var name: String
     var muscleGroup: MuscleGroup
     var sets: Int
-    var reps: String // e.g. "8-12" or "10"
+    var reps: String
     var notes: String
 
     init(name: String, muscleGroup: MuscleGroup, sets: Int = 3, reps: String = "10", notes: String = "") {
@@ -60,7 +59,7 @@ struct Exercise: Identifiable, Codable, Hashable, Equatable {
 
 struct SplitDay: Identifiable, Codable, Equatable {
     var id = UUID()
-    var name: String // e.g. "Push", "Pull", "Legs", "Rest"
+    var name: String
     var muscleGroups: [MuscleGroup]
     var exercises: [Exercise]
     var isRestDay: Bool
@@ -92,11 +91,99 @@ struct SplitTemplate: Identifiable, Codable, Equatable {
     }
 }
 
-// MARK: - Weekly Plan
+// MARK: - Calendar Day Assignment (date-keyed)
+
+struct CalendarDayPlan: Codable, Equatable {
+    var splitDay: SplitDay?
+    var completedExerciseIDs: Set<UUID>
+
+    init(splitDay: SplitDay? = nil, completedExerciseIDs: Set<UUID> = []) {
+        self.splitDay = splitDay
+        self.completedExerciseIDs = completedExerciseIDs
+    }
+
+    var isRest: Bool {
+        splitDay == nil || (splitDay?.isRestDay ?? true)
+    }
+}
+
+// MARK: - Date Helpers
+
+extension Date {
+    var dateKey: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: self)
+    }
+
+    static func from(key: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: key)
+    }
+
+    var startOfMonth: Date {
+        Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: self))!
+    }
+
+    var startOfDay: Date {
+        Calendar.current.startOfDay(for: self)
+    }
+
+    var dayNumber: Int {
+        Calendar.current.component(.day, from: self)
+    }
+
+    var weekdayIndex: Int {
+        // 0 = Sunday, 1 = Monday, etc.
+        Calendar.current.component(.weekday, from: self) - 1
+    }
+
+    var isToday: Bool {
+        Calendar.current.isDateInToday(self)
+    }
+
+    func daysInMonth() -> Int {
+        Calendar.current.range(of: .day, in: .month, for: self)!.count
+    }
+
+    func monthYearString() -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMMM yyyy"
+        return formatter.string(from: self)
+    }
+
+    func adding(months: Int) -> Date {
+        Calendar.current.date(byAdding: .month, value: months, to: self)!
+    }
+
+    func startWeekday() -> Int {
+        Calendar.current.component(.weekday, from: startOfMonth) - 1 // 0 = Sunday
+    }
+
+    func allDatesInMonth() -> [Date] {
+        let range = Calendar.current.range(of: .day, in: .month, for: self)!
+        return range.compactMap { day in
+            Calendar.current.date(bySetting: .day, value: day, of: startOfMonth)
+        }
+    }
+
+    func weekOfMonth() -> Int {
+        Calendar.current.component(.weekOfMonth, from: self)
+    }
+
+    func startOfWeek() -> Date {
+        let cal = Calendar.current
+        let components = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: self)
+        return cal.date(from: components)!
+    }
+}
+
+// MARK: - Legacy (kept for compatibility but no longer used by planner)
 
 struct WeeklyPlan: Identifiable, Codable, Equatable {
     var id = UUID()
-    var weekLabel: String // e.g. "Week 1", "Dec 11 - Dec 17"
+    var weekLabel: String
     var assignments: [DayAssignment]
 
     init(weekLabel: String, assignments: [DayAssignment] = DayAssignment.emptyWeek()) {
